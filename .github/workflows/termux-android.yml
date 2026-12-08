@@ -1,0 +1,53 @@
+name: Build Termux Android ARM64
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.1
+          target: aarch64-linux-android
+
+      - name: Install Android NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK package
+        run: sdkmanager --install "platform-tools" "platforms;android-35" "ndk;27.2.12479018"
+
+      - name: Configure Android linker
+        run: |
+          NDK_BIN="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -x "$NDK_BIN/aarch64-linux-android35-clang"
+          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK_BIN/aarch64-linux-android35-clang" >> "$GITHUB_ENV"
+          echo "CC_aarch64_linux_android=$NDK_BIN/aarch64-linux-android35-clang" >> "$GITHUB_ENV"
+          echo "AR_aarch64_linux_android=$NDK_BIN/llvm-ar" >> "$GITHUB_ENV"
+
+      - name: Build zword and MCP server
+        run: cargo build --locked --release --target aarch64-linux-android --bin zword --bin zword-mcp
+
+      - name: Package Termux binaries
+        run: |
+          mkdir -p dist
+          cp target/aarch64-linux-android/release/zword dist/
+          cp target/aarch64-linux-android/release/zword-mcp dist/
+          chmod 755 dist/zword dist/zword-mcp
+          "$GITHUB_WORKSPACE/target/aarch64-linux-android/release/zword" --version
+          tar -C dist -czf zword-termux-aarch64.tar.gz zword zword-mcp
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zword-termux-aarch64
+          path: zword-termux-aarch64.tar.gz
+          if-no-files-found: error
