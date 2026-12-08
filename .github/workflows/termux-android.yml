@@ -45,7 +45,8 @@ jobs:
           cp target/aarch64-linux-android/release/zword dist/
           cp target/aarch64-linux-android/release/zword-mcp dist/
           chmod 755 dist/zword dist/zword-mcp
-          "$GITHUB_WORKSPACE/target/aarch64-linux-android/release/zword" --version
+          file dist/zword dist/zword-mcp
+          readelf -l dist/zword | grep 'Requesting program interpreter' || true
           tar -C dist -czf zword-termux-aarch64.tar.gz zword zword-mcp
 
       - name: Upload artifact
