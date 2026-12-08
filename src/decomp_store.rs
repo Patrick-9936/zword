@@ -529,7 +529,27 @@ impl StagedDecompilation {
             publication,
         } = self;
         let destination = pack_path(&publication.directory, &publication.artifact_id);
-        match io_stats::timed(Op::Link, || fs::hard_link(&temporary.0, &destination)) {
+        match io_stats::timed(Op::Link, || {
+            // Android's application sandbox can deny hard-link publication
+            // even when the temporary and destination are in one private
+            // directory. A same-directory rename preserves the atomic
+            // publication invariant and lets the TempFile guard clean up on
+            // every other path.
+            #[cfg(target_os = "android")]
+            {
+                match fs::hard_link(&temporary.0, &destination) {
+                    Ok(()) => Ok(()),
+                    Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+                        fs::rename(&temporary.0, &destination)
+                    }
+                    Err(error) => Err(error),
+                }
+            }
+            #[cfg(not(target_os = "android"))]
+            {
+                fs::hard_link(&temporary.0, &destination)
+            }
+        }) {
             Ok(()) => {}
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
                 let intact = || -> Result<()> {
