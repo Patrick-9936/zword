@@ -20,10 +20,10 @@ jobs:
           target: aarch64-linux-android
 
       - name: Install Android NDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install NDK package
-        run: sdkmanager --install "platform-tools" "platforms;android-35" "ndk;27.2.12479018"
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "platform-tools" "platforms;android-35" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
       - name: Configure Android linker
         run: |
